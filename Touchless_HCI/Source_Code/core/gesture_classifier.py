@@ -121,7 +121,7 @@ def _save_evaluation_plots(
     classes: List[str],
     models_dir: Path,
 ) -> None:
-    """Generate publication-ready model comparison and confusion matrix PNG charts."""
+    """Generate warm charcoal & terracotta model comparison and confusion matrix PNG charts."""
     plt.style.use("dark_background")
 
     # 1. Model Comparison Bar Chart
@@ -131,20 +131,25 @@ def _save_evaluation_plots(
 
     x = np.arange(len(names))
     width = 0.34
-    fig, ax = plt.subplots(figsize=(7.2, 4.4), dpi=220)
-    fig.patch.set_facecolor("#0f172a")
-    ax.set_facecolor("#111c33")
+    fig, ax = plt.subplots(figsize=(7.2, 4.5), dpi=220)
+    fig.patch.set_facecolor("#1c1c1a")
+    ax.set_facecolor("#1c1c1a")
 
-    b1 = ax.bar(x - width / 2, accs, width, label="Accuracy (%)", color="#38bdf8")
-    b2 = ax.bar(x + width / 2, f1s, width, label="Macro F1 (%)", color="#34d399")
+    b1 = ax.bar(x - width / 2, accs, width, label="Accuracy (%)", color="#e06c42")
+    b2 = ax.bar(x + width / 2, f1s, width, label="Macro F1 (%)", color="#84a972")
 
-    ax.set_ylabel("Score (%)", fontsize=10, color="#e2e8f0")
-    ax.set_title("Classifier Benchmark on 42-D Normalized Landmarks", fontsize=12, fontweight="bold", pad=12)
+    ax.set_ylabel("Score (%)", fontsize=10, color="#f5f4f0")
+    ax.set_title("Classifier Benchmark on 42-D Normalized Landmarks", fontsize=12, fontweight="bold", pad=24, color="#f5f4f0")
     ax.set_xticks(x)
-    ax.set_xticklabels(names, fontsize=10)
-    ax.set_ylim(0, 108)
-    ax.grid(axis="y", linestyle="--", alpha=0.25)
-    ax.legend(frameon=False, loc="lower right")
+    ax.set_xticklabels(names, fontsize=10, color="#d6d3cb")
+    ax.tick_params(axis="y", colors="#a8a69e")
+    ax.set_ylim(0, 110)
+    ax.grid(axis="y", linestyle="--", alpha=0.25, color="#4a4a42")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color("#3d3d37")
+    ax.spines["bottom"].set_color("#3d3d37")
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=2)
 
     for bar in list(b1) + list(b2):
         h = bar.get_height()
@@ -156,7 +161,7 @@ def _save_evaluation_plots(
             ha="center",
             va="bottom",
             fontsize=8.5,
-            color="#f8fafc",
+            color="#f5f4f0",
         )
 
     fig.tight_layout()
@@ -166,19 +171,21 @@ def _save_evaluation_plots(
     # 2. Confusion Matrix Heatmap
     cm = confusion_matrix(y_test, y_pred_best, labels=classes)
     fig, ax = plt.subplots(figsize=(7.0, 5.8), dpi=220)
-    fig.patch.set_facecolor("#0f172a")
-    ax.set_facecolor("#0f172a")
+    fig.patch.set_facecolor("#1c1c1a")
+    ax.set_facecolor("#1c1c1a")
 
-    im = ax.imshow(cm, interpolation="nearest", cmap="Blues")
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    im = ax.imshow(cm, interpolation="nearest", cmap="Oranges")
+    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cbar.ax.yaxis.set_tick_params(color="#a8a69e")
+    plt.setp(cbar.ax.get_yticklabels(), color="#d6d3cb")
 
     ax.set_xticks(np.arange(len(classes)))
     ax.set_yticks(np.arange(len(classes)))
-    ax.set_xticklabels(classes, rotation=35, ha="right", fontsize=9)
-    ax.set_yticklabels(classes, fontsize=9)
-    ax.set_xlabel("Predicted Gesture", fontsize=10, labelpad=8)
-    ax.set_ylabel("True Gesture", fontsize=10, labelpad=8)
-    ax.set_title(f"Confusion Matrix — Best Model ({best_name})", fontsize=12, fontweight="bold", pad=12)
+    ax.set_xticklabels(classes, rotation=35, ha="right", fontsize=9, color="#f5f4f0")
+    ax.set_yticklabels(classes, fontsize=9, color="#f5f4f0")
+    ax.set_xlabel("Predicted Gesture", fontsize=10, labelpad=8, color="#f5f4f0")
+    ax.set_ylabel("True Gesture", fontsize=10, labelpad=8, color="#f5f4f0")
+    ax.set_title(f"Confusion Matrix — Best Model ({best_name})", fontsize=12, fontweight="bold", pad=12, color="#f5f4f0")
 
     thresh = cm.max() / 2.0 if cm.size else 0
     for i in range(cm.shape[0]):
@@ -189,7 +196,7 @@ def _save_evaluation_plots(
                 str(cm[i, j]),
                 ha="center",
                 va="center",
-                color="white" if cm[i, j] > thresh else "#cbd5e1",
+                color="white" if cm[i, j] > thresh else "#2c241e",
                 fontsize=9,
                 fontweight="bold",
             )

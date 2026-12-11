@@ -19,24 +19,24 @@
       "precision_macro": 1.0,
       "recall_macro": 1.0,
       "f1_macro": 1.0,
-      "train_time_ms": 411.91,
-      "infer_ms_per_sample": 0.0057
+      "train_time_ms": 386.83,
+      "infer_ms_per_sample": 0.0054
     },
     "SVM (RBF Kernel)": {
       "accuracy": 1.0,
       "precision_macro": 1.0,
       "recall_macro": 1.0,
       "f1_macro": 1.0,
-      "train_time_ms": 428.66,
-      "infer_ms_per_sample": 0.0563
+      "train_time_ms": 480.07,
+      "infer_ms_per_sample": 0.0554
     },
     "Random Forest": {
       "accuracy": 1.0,
       "precision_macro": 1.0,
       "recall_macro": 1.0,
       "f1_macro": 1.0,
-      "train_time_ms": 1047.59,
-      "infer_ms_per_sample": 0.0957
+      "train_time_ms": 1111.36,
+      "infer_ms_per_sample": 0.0995
     }
   }
 }

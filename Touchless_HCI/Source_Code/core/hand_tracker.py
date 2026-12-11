@@ -45,7 +45,9 @@ class HandTracker:
         min_detection_confidence: float = 0.55,
         min_presence_confidence: float = 0.55,
         min_tracking_confidence: float = 0.55,
+        flip_handedness: bool = True,
     ) -> None:
+        self.flip_handedness = flip_handedness
         model_path = Path(model_path)
         if not model_path.exists():
             raise FileNotFoundError(
@@ -85,7 +87,11 @@ class HandTracker:
             score = 1.0
             if result.handedness and idx < len(result.handedness) and result.handedness[idx]:
                 cat = result.handedness[idx][0]
-                handedness = cat.category_name or "Right"
+                raw_hand = cat.category_name or "Right"
+                if self.flip_handedness:
+                    handedness = "Left" if raw_hand == "Right" else "Right"
+                else:
+                    handedness = raw_hand
                 score = float(cat.score)
 
             coords = [(float(p.x), float(p.y), float(p.z)) for p in lm_list]
@@ -107,12 +113,12 @@ class HandTracker:
         return hands
 
     def draw_hands(self, frame: np.ndarray, hands: List[DetectedHand]) -> np.ndarray:
-        """Render sleek neon skeleton, fingertip highlights, and gesture labels onto the frame."""
+        """Render clean skeleton landmarks, fingertip highlights, and gesture labels onto the frame."""
         h, w = frame.shape[:2]
         for hand in hands:
-            # Left = warm cyan/teal, Right = vibrant violet/emerald accent
-            line_color = (245, 190, 60) if hand.handedness == "Left" else (120, 240, 140)
-            joint_color = (255, 255, 255)
+            # Left = warm amber/gold (BGR), Right = warm sage green (BGR)
+            line_color = (75, 175, 240) if hand.handedness == "Left" else (125, 205, 145)
+            joint_color = (248, 246, 240)
 
             pts_px = [(int(x * w), int(y * h)) for (x, y, _) in hand.landmarks]
 
@@ -121,27 +127,27 @@ class HandTracker:
 
             for i, (px, py) in enumerate(pts_px):
                 radius = 5 if i in (4, 8, 12, 16, 20) else 3
-                fill = (0, 215, 255) if i in (4, 8) else joint_color
+                fill = (66, 108, 224) if i in (4, 8) else joint_color
                 cv2.circle(frame, (px, py), radius, fill, -1, cv2.LINE_AA)
                 cv2.circle(frame, (px, py), radius + 1, line_color, 1, cv2.LINE_AA)
 
             # Draw badge near wrist
             wx, wy = pts_px[0]
-            label = f"{hand.handedness[0]}: {hand.predicted_gesture or '...'}"
+            label = f"{hand.handedness}: {hand.predicted_gesture or '...'}"
             if hand.gesture_confidence > 0:
                 label += f" ({int(hand.gesture_confidence * 100)}%)"
 
-            tx = max(10, min(w - 220, wx - 40))
+            tx = max(10, min(w - 230, wx - 45))
             ty = max(28, min(h - 15, wy + 28))
-            cv2.rectangle(frame, (tx - 6, ty - 20), (tx + len(label) * 9 + 8, ty + 6), (18, 22, 32), -1)
-            cv2.rectangle(frame, (tx - 6, ty - 20), (tx + len(label) * 9 + 8, ty + 6), line_color, 1)
+            cv2.rectangle(frame, (tx - 6, ty - 20), (tx + len(label) * 9 + 10, ty + 6), (28, 28, 34), -1)
+            cv2.rectangle(frame, (tx - 6, ty - 20), (tx + len(label) * 9 + 10, ty + 6), line_color, 1)
             cv2.putText(
                 frame,
                 label,
                 (tx, ty - 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.52,
-                (240, 245, 255),
+                0.5,
+                (250, 250, 250),
                 1,
                 cv2.LINE_AA,
             )
