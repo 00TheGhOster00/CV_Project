@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Dict, List, Optional
 import time
 
-import cv2
 import numpy as np
-from PySide6.QtCore import Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QLibraryInfo, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QImage, QPixmap
+import cv2
+
+if "cv2" in os.environ.get("QT_QPA_PLATFORM_PLUGIN_PATH", ""):
+    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -37,6 +41,7 @@ from core.gesture_classifier import (
 )
 from core.hand_tracker import DetectedHand, HandTracker
 from core.hci_controller import HCIController, MODES
+from core.invisibility_cloak import InvisibilityCloak
 from ui.radial_overlay import RadialOverlayWindow
 
 
@@ -51,6 +56,9 @@ QFrame#Card {
     background-color: #111827;
     border: 1px solid #1e293b;
     border-radius: 12px;
+}
+QLabel, QCheckBox {
+    background-color: transparent;
 }
 QPushButton {
     background-color: #1e293b;
@@ -164,6 +172,7 @@ class MainWindow(QMainWindow):
         self.csv_path = base_dir / "data" / "gestures.csv"
         self.models_dir = base_dir / "models"
         self.model_task_path = base_dir / "assets" / "hand_landmarker.task"
+        self.segmenter_model_path = base_dir / "assets" / "selfie_segmenter.tflite"
 
         self.setWindowTitle("Touchless HCI Studio — Vision-Based Hand Gesture Recognition")
         self.resize(1240, 780)
@@ -173,6 +182,7 @@ class MainWindow(QMainWindow):
         self.classifier = GestureClassifier(self.csv_path, self.models_dir)
         self.hci = HCIController(execute_os_actions=True)
         self.tracker: Optional[HandTracker] = None
+        self.cloak: Optional[InvisibilityCloak] = None
         self._init_tracker()
 
         # Camera state
@@ -188,12 +198,14 @@ class MainWindow(QMainWindow):
         self._recorded_vectors: List[np.ndarray] = []
         self._retrain_worker: Optional[RetrainWorker] = None
 
-        # Transparent floating radial overlay
-        self.radial_overlay = RadialOverlayWindow()
-
         # UI setup
         self._mode_buttons: Dict[str, QPushButton] = {}
         self._build_ui()
+
+        # In-viewport transparent radial overlay (Wayland/X11/Windows safe)
+        self.radial_overlay = RadialOverlayWindow(self.video_label)
+        self.hci.on_screenshot_requested = self._capture_studio_screenshot
+
         self._refresh_evaluation_views()
 
         # Frame loop timer (~30 FPS)
@@ -206,6 +218,11 @@ class MainWindow(QMainWindow):
             self.tracker = HandTracker(self.model_task_path, max_num_hands=2)
         except Exception as exc:
             QMessageBox.critical(self, "MediaPipe Init Error", str(exc))
+        try:
+            if self.segmenter_model_path.exists():
+                self.cloak = InvisibilityCloak(self.segmenter_model_path, enabled=False)
+        except Exception as exc:
+            QMessageBox.warning(self, "Invisibility Cloak Init Warning", str(exc))
 
     def _build_ui(self) -> None:
         central = QWidget()
@@ -233,10 +250,25 @@ class MainWindow(QMainWindow):
         h_layout.addLayout(title_box)
         h_layout.addStretch()
 
-        self.os_toggle = QCheckBox("Live OS Control (PyAutoGUI)")
+        self.skeleton_toggle = QCheckBox("Skeleton HUD")
+        self.skeleton_toggle.setChecked(True)
+        self.skeleton_toggle.setToolTip("Show or hide floating neon hand skeleton over the invisible feed")
+        h_layout.addWidget(self.skeleton_toggle)
+
+        self.os_toggle = QCheckBox("Live OS Control")
         self.os_toggle.setChecked(True)
         self.os_toggle.toggled.connect(self._on_os_toggle)
         h_layout.addWidget(self.os_toggle)
+
+        self.cloak_btn = QPushButton("Cloak: ON")
+        self.cloak_btn.clicked.connect(self._toggle_cloak)
+        h_layout.addWidget(self.cloak_btn)
+        self._sync_cloak_button()
+
+        self.bg_btn = QPushButton("Lock Room BG (3s)")
+        self.bg_btn.setToolTip("Step out of frame for 3s to lock a razor-sharp clean room background")
+        self.bg_btn.clicked.connect(self._capture_clean_room_bg)
+        h_layout.addWidget(self.bg_btn)
 
         self.wake_btn = QPushButton("Status: AWAKE")
         self.wake_btn.setStyleSheet(
@@ -257,7 +289,7 @@ class MainWindow(QMainWindow):
 
         self.tabs.addTab(self._build_workspace_tab(), "Live HCI Workspace")
         self.tabs.addTab(self._build_recorder_tab(), "Custom Gesture Studio")
-        self.tabs.addTab(self._build_eval_tab(), "Model Benchmark & Charts")
+        self.tabs.addTab(self._build_eval_tab(), "Model Benchmark && Charts")
 
     def _build_workspace_tab(self) -> QWidget:
         tab = QWidget()
@@ -311,8 +343,8 @@ class MainWindow(QMainWindow):
 
         mode_descriptions = {
             "PRESENTATION": "Presentation  (Left: Three)",
-            "MOUSE": "Virtual Mouse  (Left: Peace)",
-            "MEDIA": "Media & Volume  (Left: Thumbs Up)",
+            "MOUSE": "Virtual Mouse  (Left: Point)",
+            "MEDIA": "Media && Volume  (Left: Thumbs Up)",
             "AIR_CANVAS": "Air Canvas Draw  (Left: Rock)",
             "RADIAL_MENU": "Radial HUD Wheel  (Left: Open Palm)",
         }
@@ -330,9 +362,15 @@ class MainWindow(QMainWindow):
 
         # Telemetry Card
         tel_box = QFrame()
-        tel_box.setStyleSheet("background-color: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px;")
+        tel_box.setObjectName("TelBox")
+        tel_box.setStyleSheet(
+            "QFrame#TelBox { background-color: #0f172a; border: 1px solid #1e293b; border-radius: 8px; }"
+        )
         t_layout = QVBoxLayout(tel_box)
+        t_layout.setContentsMargins(10, 8, 10, 8)
+        t_layout.setSpacing(4)
         self.hand_telemetry_lbl = QLabel("Hands Detected: 0")
+        self.hand_telemetry_lbl.setWordWrap(True)
         self.dynamic_lbl = QLabel("Dynamic Event: None")
         self.dynamic_lbl.setStyleSheet("color: #34d399;")
         t_layout.addWidget(self.hand_telemetry_lbl)
@@ -342,9 +380,10 @@ class MainWindow(QMainWindow):
         # Quick Bimanual Cheatsheet
         guide = QLabel(
             "<b>Bimanual & Single-Hand Guide:</b><br>"
+            "• <b>Peace Sign:</b> Hold <i>Peace</i> briefly to <b>Disappear / Reappear</b><br>"
             "• <b>Sleep/Wake Clutch:</b> Hold <i>Fist</i> to Sleep, <i>Open Palm</i> to Wake<br>"
-            "• <b>Presentation:</b> Swipe Left/Right or hold <i>Point / Peace</i><br>"
-            "• <b>Virtual Mouse:</b> Point index to move, <i>Pinch</i> to Click<br>"
+            "• <b>Presentation:</b> Swipe Left/Right or hold <i>Point</i><br>"
+            "• <b>Virtual Mouse:</b> Point index to move, <i>Pinch</i> Left-Click, <i>Three</i> Right-Click<br>"
             "• <b>Air Canvas:</b> <i>Point</i> draws, <i>Pinch</i> changes color, hold <i>Palm</i> clears<br>"
             "• <b>Two-Hand Zoom:</b> Move both palms apart / together"
         )
@@ -397,7 +436,7 @@ class MainWindow(QMainWindow):
         self.record_progress.setFormat("Idle — Show your hand clearly in camera")
         l_layout.addWidget(self.record_progress)
 
-        self.retrain_btn = QPushButton("Re-Train & Benchmark All Models (MLP / SVM / RF)")
+        self.retrain_btn = QPushButton("Re-Train && Benchmark All Models (MLP / SVM / RF)")
         self.retrain_btn.clicked.connect(self._trigger_retrain)
         l_layout.addWidget(self.retrain_btn)
 
@@ -466,35 +505,74 @@ class MainWindow(QMainWindow):
         return tab
 
     def _start_camera(self) -> None:
-        self.cap = cv2.VideoCapture(0)
-        if not self.cap.isOpened():
+        self.cap = None
+        for cam_idx in (0, 1, 2):
+            candidate = cv2.VideoCapture(cam_idx)
+            if candidate.isOpened():
+                ok, test_frame = candidate.read()
+                if ok and test_frame is not None:
+                    self.cap = candidate
+                    break
+                candidate.release()
+
+        if self.cap is None or not self.cap.isOpened():
             self.camera_running = False
             self.cam_btn.setText("Retry Camera")
             self.video_label.setText(
-                "No webcam detected on index 0.\nConnect a webcam and click 'Retry Camera'."
+                "No active webcam detected (checked indices 0–2).\n"
+                "Connect a webcam and click 'Retry Camera'.\n\n"
+                "Tip: You can still inspect Model Benchmark & Charts without a webcam."
             )
             return
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 540)
+        if self.cloak is not None:
+            self.cloak.reset_background()
         self.camera_running = True
         self.cam_btn.setText("Stop Camera")
         self.timer.start(30)
 
+    def _stop_camera(self, message: str = "Camera Paused") -> None:
+        self.timer.stop()
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+        self.camera_running = False
+        self.cam_btn.setText("Start Camera")
+        self.radial_overlay.hide()
+        self.video_label.setText(message)
+
     def _toggle_camera(self) -> None:
         if self.camera_running:
-            self.timer.stop()
-            if self.cap is not None:
-                self.cap.release()
-                self.cap = None
-            self.camera_running = False
-            self.cam_btn.setText("Start Camera")
-            self.radial_overlay.hide()
-            self.video_label.setText("Camera Paused")
+            self._stop_camera("Camera Paused")
         else:
             self._start_camera()
 
     def _on_os_toggle(self, checked: bool) -> None:
         self.hci.execute_os_actions = checked
+
+    def _toggle_cloak(self) -> None:
+        if self.cloak is None:
+            return
+        self.cloak.enabled = not self.cloak.enabled
+        self._sync_cloak_button()
+
+    def _sync_cloak_button(self) -> None:
+        active = self.cloak is not None and self.cloak.enabled
+        if active:
+            self.cloak_btn.setText("Cloak: ON")
+            self.cloak_btn.setStyleSheet(
+                "background-color: #4c1d95; border-color: #a78bfa; color: #f5f3ff;"
+            )
+        else:
+            self.cloak_btn.setText("Cloak: OFF")
+            self.cloak_btn.setStyleSheet("")
+
+    def _capture_clean_room_bg(self) -> None:
+        if self.cloak is None or not self.camera_running:
+            return
+        self.cloak.start_background_countdown(3.0)
+        self.action_lbl.setText("Last Action: Step aside — Locking clean room BG in 3s...")
 
     def _toggle_wake(self) -> None:
         self.hci.set_awake(not self.hci.awake)
@@ -606,6 +684,14 @@ class MainWindow(QMainWindow):
             pix = QPixmap(str(cm_path)).scaled(520, 340, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             self.cm_chart_lbl.setPixmap(pix)
 
+    def _capture_studio_screenshot(self) -> None:
+        shots_dir = self.base_dir.parent / "Demo" / "screenshots"
+        shots_dir.mkdir(parents=True, exist_ok=True)
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        out_path = shots_dir / f"studio_capture_{ts}.png"
+        pix = self.grab()
+        pix.save(str(out_path), "PNG")
+
     def _process_tick(self) -> None:
         if not self.cap or not self.camera_running:
             return
@@ -618,7 +704,7 @@ class MainWindow(QMainWindow):
 
         hands: List[DetectedHand] = []
         if self.tracker is not None:
-            hands = self.tracker.process_frame(frame)
+            hands = self.tracker.process_frame(frame, mirrored=True)
             for h in hands:
                 pred = self.classifier.predict(h.features)
                 h.predicted_gesture = pred.label
@@ -642,13 +728,38 @@ class MainWindow(QMainWindow):
                     )
                     self._refresh_evaluation_views()
 
+        # Apply real-time Invisibility Cloak AFTER hand detection (so gestures keep working while invisible!)
+        if self.cloak is not None and self.cloak.enabled:
+            frame = self.cloak.apply(frame, hands=hands)
+        elif self.cloak is not None:
+            # Still process active 3s background capture countdown even if cloak was toggled off
+            frame = self.cloak.apply(frame, hands=hands)
+
+        if self.tracker is not None and self.skeleton_toggle.isChecked():
             self.tracker.draw_hands(frame, hands)
 
         snapshot = self.hci.process(hands, frame)
 
+        # Toggle Invisibility Cloak when Peace sign is held
+        if snapshot.toggle_cloak_requested and not self._recording_label:
+            self._toggle_cloak()
+
+        # Draw subtle active box & virtual cursor HUD when in MOUSE mode
+        if snapshot.mode == "MOUSE":
+            fh_cur, fw_cur = frame.shape[:2]
+            bx0, by0 = int(0.18 * fw_cur), int(0.18 * fh_cur)
+            bx1, by1 = int(0.82 * fw_cur), int(0.82 * fh_cur)
+            cv2.rectangle(frame, (bx0, by0), (bx1, by1), (56, 189, 248), 1, cv2.LINE_AA)
+            if snapshot.cursor_norm is not None:
+                cx_px = int(bx0 + snapshot.cursor_norm[0] * (bx1 - bx0))
+                cy_px = int(by0 + snapshot.cursor_norm[1] * (by1 - by0))
+                cv2.circle(frame, (cx_px, cy_px), 9, (52, 211, 153), 2, cv2.LINE_AA)
+                cv2.circle(frame, (cx_px, cy_px), 2, (255, 255, 255), -1, cv2.LINE_AA)
+
         # Draw subtle top HUD banner on frame
-        status_text = f"MODE: {snapshot.mode} | {'AWAKE' if snapshot.awake else 'SLEEPING'}"
-        cv2.rectangle(frame, (10, 10), (420, 42), (15, 23, 42), -1)
+        cloak_tag = " | CLOAK" if (self.cloak is not None and self.cloak.enabled) else ""
+        status_text = f"MODE: {snapshot.mode} | {'AWAKE' if snapshot.awake else 'SLEEPING'}{cloak_tag}"
+        cv2.rectangle(frame, (10, 10), (470, 42), (15, 23, 42), -1)
         cv2.putText(
             frame,
             status_text,
@@ -712,5 +823,7 @@ class MainWindow(QMainWindow):
             self.cap.release()
         if self.tracker is not None:
             self.tracker.close()
+        if self.cloak is not None:
+            self.cloak.close()
         self.radial_overlay.close()
         super().closeEvent(event)

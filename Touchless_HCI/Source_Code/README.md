@@ -48,18 +48,28 @@ Touchless_HCI/
 ```
 
 ## How to Run
+
+### Quick Launch (Linux — Preconfigured Python 3.12 `.venv`)
 ```bash
-cd Source_Code
-pip install -r requirements.txt
-python app.py
+cd Touchless_HCI/Source_Code
+chmod +x run.sh
+./run.sh
 ```
 
-To retrain models and regenerate charts from CLI:
+### Fresh Setup (with `uv` or `pip`)
 ```bash
-python train_models.py
+cd Touchless_HCI/Source_Code
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python app.py
 ```
 
-To run automated tests:
+To retrain models and regenerate evaluation charts from CLI:
 ```bash
-python -m unittest tests/test_pipeline.py -v
+.venv/bin/python train_models.py
+```
+
+To run automated unit & integration tests:
+```bash
+.venv/bin/python -m unittest discover -s tests -v
 ```
