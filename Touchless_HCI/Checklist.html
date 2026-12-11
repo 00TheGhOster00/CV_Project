@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touchless HCI — Checklist التسليم والمناقشة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#eef2f6; --surface:#ffffff; --ink:#0f1b2d; --muted:#566680; --line:#d3dce6; --soft:#e4ebf2;
+  --code:#0e1726; --codeink:#dbe7f7; --ok:#15803d; --on-c:#ffffff; --focus:#2563eb;
+  --f-ui:"IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  --f-code:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1220; --surface:#121c2e; --ink:#e7eef8; --muted:#99a8c0; --line:#26344b; --soft:#182740;
+    --code:#060b14; --codeink:#dbe7f7; --ok:#4ade80; --on-c:#0b1220; --focus:#8db3ff;
+  }
+}
+.p-dev{--c:#1d4ed8}.p-demo{--c:#0f766e}.p-paper{--c:#6d28d9}.p-docs{--c:#b45309}.p-all{--c:var(--ink)}
+@media (prefers-color-scheme: dark){
+  .p-dev{--c:#8db3ff}.p-demo{--c:#4fd1c5}.p-paper{--c:#b79cff}.p-docs{--c:#f5b04a}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:17px;line-height:1.8}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+code{font-family:var(--f-code);font-size:.86em;direction:ltr;unicode-bidi:isolate;background:var(--soft);padding:1px 7px;border-radius:6px;border:1px solid var(--line);white-space:normal;overflow-wrap:anywhere}
+.phase>*,.card,.step>div,.body{min-width:0}
+
+.wrap{max-width:860px;margin:0 auto;padding:0 18px 80px}
+
+/* progress bar */
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar-in{max-width:860px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:14px}
+.meter{flex:1;height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.bar-txt{font-weight:600;font-size:.92rem;white-space:nowrap}
+.reset{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:2px 12px;font-size:.85rem;color:var(--muted)}
+
+/* header */
+header{padding:34px 0 8px}
+h1{font-size:clamp(1.7rem,4.6vw,2.5rem);line-height:1.35;margin:0 0 8px;font-weight:700;letter-spacing:0}
+.lead{margin:0;color:var(--muted);font-size:1.05rem;max-width:62ch}
+
+.rules{margin:22px 0 0;background:var(--surface);border:1px solid var(--line);border-right:6px solid var(--ink);border-radius:12px;padding:14px 20px}
+.rules h2{margin:0 0 4px;font-size:1.05rem}
+.rules ol{margin:0;padding-right:22px}
+.rules li{margin:2px 0}
+
+details.gloss{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 18px}
+details.gloss summary{cursor:pointer;font-weight:600}
+details.gloss dl{margin:10px 0 4px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px}
+details.gloss dt{font-weight:600}
+details.gloss dd{margin:0;color:var(--muted)}
+
+/* who */
+.who{margin:28px 0 6px}
+.who h2{font-size:1.15rem;margin:0 0 4px}
+.who p{margin:0 0 10px;color:var(--muted);font-size:.95rem}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:2px solid color-mix(in srgb,var(--c) 45%,transparent);background:var(--surface);border-radius:99px;padding:3px 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;min-height:42px}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.pill[aria-pressed="true"]{background:var(--c);color:var(--on-c);border-color:var(--c)}
+.pill[aria-pressed="true"]::before{background:var(--on-c)}
+.pill small{font-weight:400;opacity:.8}
+
+/* order strip */
+.order{margin:22px 0 0}
+.order h2{font-size:1.15rem;margin:0 0 8px}
+.order ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center}
+.order li{display:flex;align-items:center;gap:4px}
+.order li+li::before{content:"←";color:var(--muted);margin-inline:2px}
+.order a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2px 10px;font-size:.9rem;font-weight:500}
+.order a:hover{border-color:var(--ink)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.order p{margin:8px 0 0;color:var(--muted);font-size:.92rem}
+
+/* phases */
+#phases{margin-top:26px}
+.phase{position:relative;display:grid;grid-template-columns:78px 1fr;gap:0 10px;padding-bottom:18px}
+.phase::before{content:"";position:absolute;top:34px;bottom:0;right:38px;width:2px;background:var(--line)}
+.phase:last-child::before{display:none}
+.node{position:relative;z-index:1;justify-self:center;align-self:start;margin-top:8px;min-width:64px;text-align:center;padding:1px 8px;border-radius:99px;font-size:.84rem;font-weight:700;background:var(--surface);border:2px solid var(--c);color:var(--c)}
+.phase.is-done .node{background:var(--ok);border-color:var(--ok);color:var(--on-c)}
+.phase.is-now .node{background:var(--c);color:var(--on-c)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.phase.is-now .card{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.phase.not-mine .card{opacity:.72}
+.head{width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;background:none;border:0;text-align:right;padding:14px 18px}
+.head h3{margin:0;font-size:1.12rem;line-height:1.5}
+.head .sub{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:600;padding:0 10px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 38%,transparent);line-height:1.7}
+.state{font-size:.85rem;font-weight:700;white-space:nowrap;padding:1px 12px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.is-now .state{background:var(--c);color:var(--on-c)}
+.is-done .state{background:var(--ok);color:var(--on-c)}
+.chev{transition:transform .2s;color:var(--muted);font-size:1.1rem}
+.head[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.body{display:none;border-top:1px solid var(--line);padding:6px 0}
+.head[aria-expanded="true"]+.body{display:block}
+
+.step{display:grid;grid-template-columns:44px 1fr;gap:0 4px;padding:12px 14px 12px 18px;border-bottom:1px dashed var(--line)}
+.step:last-child{border-bottom:0}
+.step input[type=checkbox]{appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:6px 8px 0 0;border:2px solid var(--muted);border-radius:8px;background:var(--surface);display:grid;place-content:center;cursor:pointer;flex:none}
+.step input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}
+.step input[type=checkbox]:checked::after{content:"✓";color:var(--on-c);font-weight:700;font-size:1.05rem;line-height:1}
+.step input:disabled{cursor:not-allowed;opacity:.45}
+.step h4{margin:0;font-size:1.02rem;font-weight:600;line-height:1.7;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.step h4 .n{color:var(--muted);font-weight:600;font-size:.82rem;background:var(--soft);border-radius:99px;min-width:24px;height:24px;display:inline-grid;place-content:center;padding:0 6px;line-height:1}
+.step.done h4 .t{text-decoration:line-through;text-decoration-color:var(--muted);color:var(--muted)}
+.step.other{opacity:.5}
+.step p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.step p.why{font-size:.9rem}
+.step p.why b{color:var(--ink);font-weight:600}
+.step ul.how{margin:6px 0 0;padding-right:20px;font-size:.95rem}
+.step ul.how li{margin:1px 0}
+
+.files{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.files li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.92rem}
+.files .note{color:var(--muted)}
+
+.codebox{position:relative;margin:8px 0 0;background:var(--code);border-radius:10px;direction:ltr;text-align:left}
+.codebox pre{margin:0;padding:12px 14px 12px 14px;padding-right:76px;overflow-x:auto;color:var(--codeink);font-family:var(--f-code);font-size:.85rem;line-height:1.7;white-space:pre}
+.copy{position:absolute;top:8px;right:8px;background:#1e2d46;color:#dbe7f7;border:1px solid #33486b;border-radius:7px;font-size:.78rem;padding:1px 10px;font-family:var(--f-ui)}
+.copy:hover{background:#2a3d5e}
+
+.help{margin-top:34px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 18px 14px}
+.help h2{font-size:1.15rem;margin:12px 0 4px}
+.help details{border-top:1px solid var(--line);padding:8px 0}
+.help details:first-of-type{border-top:0}
+.help summary{cursor:pointer;font-weight:600}
+.help details p{margin:6px 0 2px;color:var(--muted);font-size:.95rem}
+
+@media (max-width:560px){
+  body{font-size:16px}
+  .phase{grid-template-columns:62px 1fr}
+  .phase::before{right:30px}
+  .node{min-width:54px;font-size:.78rem;padding:1px 4px}
+  .head{padding:12px 12px}
+  .step{padding:10px 8px 10px 12px;grid-template-columns:38px 1fr}
+  .bar-txt{font-size:.82rem}
+}
+</style>
+</head>
+<body>
+
+<div class="bar" role="region" aria-label="التقدم">
+  <div class="bar-in">
+    <div class="bar-txt" id="barTxt">0 من 0 خطوة</div>
+    <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
+    <button class="reset" id="resetBtn" type="button">ابدأ من الأول</button>
+  </div>
+</div>
+
+<div class="wrap">
+<header>
+  <h1>Touchless HCI: خريطة التسليم خطوة بخطوة</h1>
+  <p class="lead">مشروع Computer Vision — التعرف على إشارات اليد للتفاعل مع الكمبيوتر (HCI). 6 مراحل واضحة لحد التسليم بكرة.</p>
+
+  <div class="rules">
+    <h2>4 أساسيات لازم تلتزموا بيهم</h2>
+    <ol>
+      <li>المناقشة مش سطر سطر في الكود — المهم تفهموا <b>الـ Pipeline</b> والموديلز والـ Preprocessing ليه اتعملوا كده.</li>
+      <li>الـ PowerPoint بتاع البحث لازم يمشي بنفس ترتيب الـ <b>11 قسم</b> المطلوبين بالظبط.</li>
+      <li>لازم تسجّلوا فيديو <b>Demo</b> في فولدر <code>Demo</code> عشان لو الكاميرا أو الإضاءة غدرت وقت المناقشة.</li>
+      <li>فولدر التسليم النهائي يتسمى باسم المشروع وجواه الـ 5 مجلدات: <code>Demo</code>، <code>Documentation</code>، <code>Source_Code</code>، <code>Paper</code>، <code>Presentation</code>.</li>
+    </ol>
+  </div>
+
+  <details class="gloss">
+    <summary>كام مصطلح مهم للمناقشة (في السريع)</summary>
+    <dl>
+      <dt>MediaPipe</dt><dd>موديل جاهز من Google بيطلع مكان الإيد و 21 نقطة ثلاثية الأبعاد (Landmarks) بدون GPU.</dd>
+      <dt>Normalization</dt><dd>طرح نقطة الرسغ والقسمة على أكبر قيمة عشان مكان الإيد وحجمها ميفرقوش (42 رقم ثابتين).</dd>
+      <dt>MLP / SVM / RF</dt><dd>الـ 3 موديلز اللي دربناهم وقارنا بينهم عشان يصنفوا الـ 8 إشارات ويطلعوا أعلى Accuracy.</dd>
+      <dt>Bimanual</dt><dd>استخدام الإيدين مع بعض: الإيد الشمال تختار الوضع (Mode) والإيد اليمين تنفذ الأمر.</dd>
+      <dt>Safety Clutch</dt><dd>وضع النوم/الصحيان (Fist / Open Palm) عشان تقدر تتكلم وتشاور في المناقشة بدون أوامر بالغلط.</dd>
+      <dt>EMA Smoothing</dt><dd>فلتر تنعيم لحركة الماوس في الهوا عشان المؤشر ميهتزش.</dd>
+      <dt>Radial HUD</dt><dd>قائمة أوامر دائرية شفافة بتظهر فوق الشاشة لاختيار أوامر سريعة (Screenshot, Mute, Alt+Tab).</dd>
+    </dl>
+  </details>
+
+  <section class="who" aria-labelledby="whoH">
+    <h2 id="whoH">بتعمل دور إيه دلوقتي؟</h2>
+    <p>اختار دورك وهتشوف خطواتك إنت بس، والباقي بيبهت (أو سيب "الكل" لو شغالين مع بعض).</p>
+    <div class="pills" id="pills"></div>
+  </section>
+
+  <section class="order" aria-labelledby="ordH">
+    <h2 id="ordH">الترتيب (خطوة ورا التانية)</h2>
+    <ol id="orderList"></ol>
+    <p>امشي بالترتيب ده، وكل ما تخلص مرحلة هتفتح لك المرحلة اللي بعدها تلقائي.</p>
+  </section>
+</header>
+
+<main id="phases"></main>
+
+<section class="help" aria-labelledby="helpH">
+  <h2 id="helpH">لو حصلت مشكلة</h2>
+  <details><summary>الكاميرا مش بتفتح أو بتدي شاشة سودة</summary>
+    <p>اتأكد إن مفيش برنامج تاني فاتح الكاميرا (Zoom / Teams / كاميرا ويندوز)، وبعدين اضغط زرار <code>Retry Camera</code> جوه التطبيق.</p></details>
+  <details><summary>المشروع بينفذ أوامر كيبورد/ماوس وأنا بجرب بس</summary>
+    <p>شيل علامة الصح من <code>Live OS Control (PyAutoGUI)</code> فوق على اليمين عشان تشتغل Preview بس، أو ارفع وضع <code>SLEEPING</code>.</p></details>
+  <details><summary>دقة إشارة معينة قليلة في أوضتك</summary>
+    <p>افتح تبويب <code>Custom Gesture Studio</code> جوه التطبيق، اكتب اسم الإشارة (مثلاً <code>thumbs_up</code>)، اضغط <code>Record 60 Samples</code>، وبعدها <code>Re-Train & Benchmark</code>.</p></details>
+  <details><summary>فين ألاقي الرسومات اللي هحطها في الـ Documentation والـ Slides؟</summary>
+    <p>موجودين جاهزين بجودة عالية في <code>Source_Code\models\model_comparison.png</code> و <code>confusion_matrix.png</code>.</p></details>
+  <details><summary>الـ Paper أنزلها منين عشان تبقى مقبولة؟</summary>
+    <p>لازم من IEEE أو Elsevier أو MDPI أو Springer أو ScienceDirect أو ACM أو Wiley (عبر Google Scholar أو EKB). فيه بحثين MDPI مفتوحين ومجانيين في <code>Presentation\Presentation_Outline_11_Slides.md</code>.</p></details>
+</section>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const P = {
+    dev:   { name: "الكود والتدريب" },
+    demo:  { name: "تصوير الـ Demo" },
+    paper: { name: "البحث والـ Slides" },
+    docs:  { name: "التوثيق والمذاكرة" }
+  };
+
+  /* ---------- helpers ---------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+  /* ---------- phases ---------- */
+  const PHASES = [
+    {
+      id: "run", node: "مرحلة 1", title: "تشغيل التطبيق وفحص الكود", sub: "التأكد إن كل حاجة شغالة على جهازك",
+      people: [{ id: "dev", r: "تشغيل وفحص" }],
+      short: "التشغيل",
+      steps: [
+        { who: "dev", t: "شغّل الاختبارات الأوتوماتيك للتأكد من سلامة الـ Pipeline",
+          code: "cd c:\\Users\\pc\\Downloads\\CV_Project\\Touchless_HCI\\Source_Code\npython -m unittest tests/test_pipeline.py -v",
+          d: "لازم يطلعلك Ran 6 tests ... OK من غير أي أخطاء.",
+          why: "بيتأكد إن MediaPipe والـ Normalization والـ 3 موديلز والـ Dynamic Swipes شغالين صح." },
+        { who: "dev", t: "افتح التطبيق وشوف الكاميرا شغالة",
+          code: "cd c:\\Users\\pc\\Downloads\\CV_Project\\Touchless_HCI\\Source_Code\npython app.py",
+          d: "هتفتح نافذة Touchless HCI Studio. ارفع إيدك قدام الكاميرا واتأكد إن الـ 21 نقطة بيترسموا عليها." },
+        { who: "dev", t: "جرّب الـ Modes الإبداعية بنفسك",
+          how: [
+            "ارفع إيدك الشمال بوضع `Three` (3 صوابع) ← هيقلب وضع `PRESENTATION`.",
+            "ارفع `Rock` (السبابة والخنصر) ← وضع `AIR_CANVAS` وارسم في الهوا بالسبابة.",
+            "ارفع `Open Palm` ← هتظهر القائمة الدائرية الشفافة `Radial HUD` فوق الشاشة.",
+            "اعمل `Fist` (قبضة) بالإيد الشمال نص ثانية ← هيدخل وضع `SLEEPING` للأمان."
+          ],
+          d: "لو حبيت تجرب بدون ما الماوس يتحرك فعلياً، اقفل Live OS Control من فوق مؤقتاً." }
+      ]
+    },
+    {
+      id: "train", node: "مرحلة 2", title: "معايرة الإشارات على كاميرتك (موصى به)", sub: "تسجيل عينات حقيقية وإعادة تدريب الموديلز",
+      people: [{ id: "dev", r: "معايرة الداتا" }],
+      short: "التدريب",
+      steps: [
+        { who: "dev", t: "سجّل عينات حقيقية لإيدك في إضاءة الأوضة",
+          how: [
+            "افتح تبويب `Custom Gesture Studio` جوه التطبيق.",
+            "اكتب اسم إشارة (مثلاً `thumbs_up` أو `pinch` أو إشارة جديدة زي `ok_sign`).",
+            "اضغط `Record 60 Samples` واثبت بالإشارة ثانية ونص قدام الكاميرا."
+          ],
+          d: "البرنامج بيقلب العينات أوتوماتيك عشان تشتغل على الإيد اليمين والشمال، ويضيفها لملف `data/gestures.csv`.",
+          why: "التدريب على كاميرتك الحقيقية بيخلي الاستجابة في الـ Demo والمناقشة شبه فورية ومفيش لخبطة." },
+        { who: "dev", t: "اعمل Re-Train وحدّث رسومات المقارنة",
+          how: [
+            "اضغط زرار `Re-Train & Benchmark All Models (MLP / SVM / RF)`.",
+            "افتح تبويب `Model Benchmark & Charts` وشوف الجدول والرسومات الجديدة."
+          ],
+          d: "هيتحدث ملف `model_comparison.png` و `confusion_matrix.png` بأرقامك الحقيقية." }
+      ]
+    },
+    {
+      id: "demo", node: "مرحلة 3", title: "تصوير فيديو الـ Demo", sub: "فيديو 60–90 ثانية يتحط في مجلد Demo",
+      people: [{ id: "demo", r: "تصوير ومونتاج" }],
+      short: "الـ Demo",
+      steps: [
+        { who: "demo", t: "جهّز الشاشة واقفل الإشعارات",
+          d: "افتح سيناريو التصوير الموجود في `Demo/HOW_TO_RECORD_DEMO.md` وخلي الخلفية واضحة." },
+        { who: "demo", t: "سجّل الفيديو بـ Windows Game Bar أو OBS",
+          how: [
+            "اضغط `Win + Alt + R` لبدء تسجيل الشاشة على ويندوز.",
+            "اعرض بالترتيب: 1) تشغيل التطبيق ورسم النقط على الإيدين، 2) Presentation Swipe، 3) القائمة الدائرية Radial HUD، 4) الرسم في Air Canvas، 5) تسجيل إشارة جديدة + صفحة الـ Charts.",
+            "احفظ الفيديو بصيغة MP4 جوه مجلد `Touchless_HCI\\Demo\\`."
+          ],
+          d: "الفيديو ده هيضمنلك الدرجة كاملة حتى لو حصل أي ظرف وقت العرض الحي." }
+      ]
+    },
+    {
+      id: "paper", node: "مرحلة 4", title: "اختيار وتحميل البحث العلمي (Paper)", sub: "مصدر موثوق (IEEE / MDPI / Elsevier / Springer)",
+      people: [{ id: "paper", r: "اختيار البحث" }],
+      short: "الـ Paper",
+      steps: [
+        { who: "paper", t: "نزّل PDF لواحد من الأبحاث المتطابقة مع مشروعنا",
+          how: [
+            "ترشيح 1 (MDPI 2025): `Dynamic Hand Gesture Recognition Using MediaPipe and Transformers`.",
+            "ترشيح 2 (MDPI 2024): `Real-Time Hand Gesture Monitoring Model Based on MediaPipe's Registerable System`.",
+            "ابحث بالعنوان في Google Scholar أو EKB وحمّل الـ PDF."
+          ],
+          d: "المصدر MDPI مفتوح ومجاني ومكتوب في قائمة المصادر المقبولة في السكرين بتاعتكم.",
+          why: "البحثين دول بيستخدموا MediaPipe + 21 Landmarks لنفس هدف HCI، فهتبقى القصة العلمية واحدة بين الكود والبحث." },
+        { who: "paper", t: "احفظ ملف البحث جوه مجلد Paper",
+          files: [{ f: "Touchless_HCI\\Paper\\selected_paper.pdf", n: "سمّيه باسم البحث أو selected_paper.pdf" }],
+          d: "تأكد إن الـ PDF بيفتح كامل ومش صفحة Abstract بس." }
+      ]
+    },
+    {
+      id: "slides", node: "مرحلة 5", title: "تجهيز PowerPoint بالـ 11 قسم المطلوبين", sub: "Presentation Paper بالترتيب الإلزامي في السكرين",
+      people: [{ id: "paper", r: "تصميم السلايدز" }, { id: "docs", r: "مراجعة" }],
+      short: "السلايدز",
+      steps: [
+        { who: "paper", t: "اعمل السلايدز الـ 11 بنفس الترتيب ده بالحرف",
+          how: [
+            "1. Cover Page (أسماء التيم والـ IDs + عنوان البحث والمشروع)",
+            "2. Introduction",
+            "3. Problem Statement",
+            "4. Research Objectives",
+            "5. Related Work",
+            "6. Proposed Methodology",
+            "7. Dataset Description",
+            "8. Implementation",
+            "9. Results and Discussion",
+            "10. Conclusion",
+            "11. References"
+          ],
+          d: "موجود Blueprint جاهز لكل سلايد في `Presentation\\Presentation_Outline_11_Slides.md` انقل منه وعدّل بأرقام البحث اللي نزلته." },
+        { who: "paper", t: "حط لقطات حية ورسومات المشروع في سلايد 8 و 9",
+          files: [
+            { f: "Source_Code\\models\\model_comparison.png", n: "مقارنة MLP vs SVM vs Random Forest" },
+            { f: "Source_Code\\models\\confusion_matrix.png", n: "Confusion Matrix لأفضل موديل" }
+          ],
+          d: "احفظ ملف الباوربوينت النهائي (`.pptx`) جوه مجلد `Touchless_HCI\\Presentation\\`." }
+      ]
+    },
+    {
+      id: "docs", node: "مرحلة 6", title: "التوثيق والمذاكرة للمناقشة", sub: "تحضير ملف Documentation + استيعاب الموديلز",
+      people: [{ id: "docs", r: "توثيق ومذاكرة" }, { id: "all", r: "الفريق كله" }],
+      short: "المذاكرة",
+      steps: [
+        { who: "docs", t: "حوّل ملف التوثيق لـ PDF أو Word وأضف الصور",
+          d: "افتح `Documentation\\Project_Documentation.md`، حط جواه رسومات الموديلز ولقطة من التطبيق شغال، واحفظه كـ PDF في `Documentation\\`." },
+        { who: "all", t: "اقرأوا دليل المذاكرة والأسئلة المتوقعة",
+          d: "اقرأوا `Documentation\\Study_Guide_QA.md` — ملخص بالعربي والانجليزي بيشرح BlazePalm والـ 21 نقطة والـ 42-D Normalization والفرق بين MLP و SVM و Random Forest." },
+        { who: "all", t: "اعملوا بروفة 3 دقايق على الكلام والتشغيل",
+          how: [
+            "واحد يشرح الـ Problem Statement و MediaPipe.",
+            "واحد يشرح الـ Normalization والـ ML Models والـ Results.",
+            "واحد يشغل الـ Live Demo (Bimanual + Radial Wheel + Custom Gesture Studio)."
+          ],
+          d: "الاستعداد لأسئلة زي: ليه استبعدتوا الـ Z؟ وإزاي منعتوا اهتزاز الماوس (EMA)؟ وإيه الـ Limitations؟" }
+      ]
+    },
+    {
+      id: "submit", node: "الختام", title: "فحص مجلد التسليم النهائي قبل الرفع", sub: "التأكد من الـ 5 مجلدات المطلوبة في السكرين",
+      people: [{ id: "all", r: "الفريق كله" }],
+      short: "التسليم",
+      steps: [
+        { who: "all", t: "راجع محتويات مجلد Touchless_HCI قبل الضغط والرفع",
+          files: [
+            { f: "Demo\\", n: "فيديو الـ Demo بصيغة MP4" },
+            { f: "Documentation\\", n: "ملف الـ Documentation (PDF/Word)" },
+            { f: "Source_Code\\", n: "الكود + requirements.txt + assets/hand_landmarker.task + models/" },
+            { f: "Paper\\", n: "ملف البحث العلمي PDF" },
+            { f: "Presentation\\", n: "عرض الباوربوينت بالـ 11 قسم" }
+          ],
+          d: "غيّر اسم الفولدر الرئيسي لاسم مشروعكم أو اسم التيم لو الدكتور طالب صيغة معينة، وارفعوه. بالتوفيق بكرة!" }
+      ]
+    }
+  ];
+
+  /* assign ids */
+  PHASES.forEach((ph, pi) => ph.steps.forEach((st, si) => { st.id = "p" + pi + "s" + si; }));
+
+  /* ---------- state (URL hash + localStorage fallback) ---------- */
+  const LS_KEY = "touchless_hci_checklist_v1";
+  let me = null;
+  const done = new Set();
+  const openSet = new Set();
+
+  function loadState() {
+    try {
+      const h = new URLSearchParams(location.hash.slice(1));
+      const m = h.get("me");
+      if (m && P[m]) me = m;
+      const d = h.get("d");
+      if (d) {
+        d.split(",").filter(Boolean).forEach(x => done.add(x));
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.me && P[parsed.me]) me = parsed.me;
+        if (Array.isArray(parsed.d)) parsed.d.forEach(x => done.add(x));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveState() {
+    try {
+      const h = new URLSearchParams();
+      if (me) h.set("me", me);
+      if (done.size) h.set("d", [...done].join(","));
+      history.replaceState(null, "", h.toString() ? "#" + h.toString() : location.pathname);
+    } catch (e) { /* ignore */ }
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ me, d: [...done] }));
+    } catch (e) { /* ignore */ }
+  }
+
+  const isMine = st => !me || st.who === "all" || st.who === me;
+
+  /* ---------- render ---------- */
+  function renderPills() {
+    const host = $("#pills"); host.innerHTML = "";
+    const all = el("button", "pill p-all", "الكل"); all.type = "button"; all.setAttribute("aria-pressed", String(!me));
+    all.onclick = () => setMe(null); host.appendChild(all);
+    Object.keys(P).forEach(id => {
+      const b = el("button", "pill p-" + id, esc(P[id].name)); b.type = "button";
+      b.setAttribute("aria-pressed", String(me === id));
+      b.onclick = () => setMe(id); host.appendChild(b);
+    });
+  }
+
+  function renderOrder() {
+    const ol = $("#orderList"); ol.innerHTML = "";
+    PHASES.forEach(ph => {
+      const li = el("li");
+      const first = ph.people[0].id;
+      const a = el("a", "p-" + first, '<span class="dot"></span>' + esc(ph.node === ph.short ? ph.node : ph.node + " · " + ph.short));
+      a.href = "#ph-" + ph.id;
+      a.onclick = e => { e.preventDefault(); openSet.add(ph.id); renderPhases(); $("#ph-" + ph.id).scrollIntoView({ block: "start" }); };
+      li.appendChild(a); ol.appendChild(li);
+    });
+  }
+
+  function stepNode(ph, st, idx) {
+    const mine = isMine(st);
+    const row = el("div", "step" + (done.has(st.id) ? " done" : "") + (mine ? "" : " other"));
+    const cb = el("input"); cb.type = "checkbox"; cb.id = st.id; cb.checked = done.has(st.id); cb.disabled = !mine;
+    cb.setAttribute("aria-label", st.t);
+    cb.onchange = () => {
+      if (cb.checked) done.add(st.id); else done.delete(st.id);
+      row.classList.toggle("done", cb.checked);
+      saveState(); updateStatus(ph.id);
+    };
+    const left = el("div"); left.appendChild(cb);
+    const right = el("div");
+    let h = '<h4><span class="n">' + (idx + 1) + '</span><span class="t">' + fmt(st.t) + "</span>";
+    if (st.who !== "all") h += '<span class="chip p-' + st.who + '">' + esc(P[st.who].name) + "</span>";
+    else h += '<span class="chip p-all">الكل</span>';
+    h += "</h4>";
+    right.innerHTML = h;
+    if (st.d) right.appendChild(el("p", "", fmt(st.d)));
+    if (st.why) right.appendChild(el("p", "why", "<b>ليه؟</b> " + fmt(st.why)));
+    if (st.how) { const ul = el("ul", "how"); st.how.forEach(x => ul.appendChild(el("li", "", fmt(x)))); right.appendChild(ul); }
+    if (st.files) {
+      const ul = el("ul", "files");
+      st.files.forEach(f => ul.appendChild(el("li", "", "<code>" + esc(f.f) + "</code>" + (f.n ? '<span class="note">' + fmt(f.n) + "</span>" : ""))));
+      right.appendChild(ul);
+    }
+    if (st.code) {
+      const text = st.code;
+      const box = el("div", "codebox");
+      const pre = el("pre"); pre.textContent = text;
+      const btn = el("button", "copy", "نسخ"); btn.type = "button"; btn.setAttribute("aria-label", "نسخ الأوامر");
+      btn.onclick = async () => {
+        try { await navigator.clipboard.writeText(text); }
+        catch (e) { const t = el("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (_) {} t.remove(); }
+        btn.textContent = "اتنسخ ✓"; setTimeout(() => { btn.textContent = "نسخ"; }, 1500);
+      };
+      box.appendChild(pre); box.appendChild(btn); right.appendChild(box);
+    }
+    row.appendChild(left); row.appendChild(right);
+    return row;
+  }
+
+  function renderPhases() {
+    const host = $("#phases"); host.innerHTML = "";
+    PHASES.forEach(ph => {
+      const owner = ph.people[0].id;
+      const art = el("article", "phase p-" + owner); art.id = "ph-" + ph.id;
+      art.appendChild(el("div", "node", esc(ph.node)));
+      const card = el("div", "card");
+      const head = el("button", "head"); head.type = "button";
+      const chips = ph.people.map(p => '<span class="chip p-' + p.id + '">' + (p.id === "all" ? "" : esc(P[p.id].name) + " · ") + esc(p.r) + "</span>").join("");
+      head.innerHTML = '<span><h3>' + esc(ph.title) + '</h3><span class="sub">' + chips + '</span></span><span style="display:flex;gap:10px;align-items:center"><span class="state" data-state></span><span class="chev" aria-hidden="true">▾</span></span>';
+      const body = el("div", "body");
+      ph.steps.forEach((st, i) => body.appendChild(stepNode(ph, st, i)));
+      head.setAttribute("aria-expanded", String(openSet.has(ph.id)));
+      head.onclick = () => {
+        const o = head.getAttribute("aria-expanded") === "true";
+        head.setAttribute("aria-expanded", String(!o));
+        if (o) openSet.delete(ph.id); else openSet.add(ph.id);
+      };
+      card.appendChild(head); card.appendChild(body); art.appendChild(card);
+      host.appendChild(art);
+    });
+    updateStatus();
+  }
+
+  function phaseInfo(ph) {
+    const mine = ph.steps.filter(isMine);
+    const dn = mine.filter(s => done.has(s.id)).length;
+    return { total: mine.length, dn, complete: mine.length > 0 && dn === mine.length };
+  }
+
+  function currentPhase() {
+    return PHASES.find(ph => { const i = phaseInfo(ph); return i.total > 0 && !i.complete && ph.steps.some(s => me ? (s.who === me || s.who === "all") : true); });
+  }
+
+  function updateStatus(changedId) {
+    const now = currentPhase();
+    PHASES.forEach(ph => {
+      const art = $("#ph-" + ph.id); const info = phaseInfo(ph);
+      const mineAny = info.total > 0 && (!me || ph.steps.some(s => s.who === me || s.who === "all"));
+      art.classList.toggle("is-done", info.complete);
+      art.classList.toggle("is-now", !!now && now.id === ph.id && !info.complete);
+      art.classList.toggle("not-mine", !!me && !mineAny);
+      const st = $("[data-state]", art);
+      st.textContent = info.complete ? "خلصت ✓" : (me && !mineAny) ? "مش دورك" : (now && now.id === ph.id ? "ابدأ من هنا" : info.dn + "/" + info.total);
+    });
+    let tot = 0, dn = 0;
+    PHASES.forEach(ph => { const i = phaseInfo(ph); tot += i.total; dn += i.dn; });
+    $("#barTxt").textContent = dn + " من " + tot + " خطوة" + (me ? " (" + P[me].name + ")" : "");
+    $("#meterFill").style.width = (tot ? Math.round(dn / tot * 100) : 0) + "%";
+
+    if (changedId) {
+      const ph = PHASES.find(p => p.id === changedId);
+      if (ph && phaseInfo(ph).complete && now) {
+        const head = $("#ph-" + ph.id + " .head"); head.setAttribute("aria-expanded", "false"); openSet.delete(ph.id);
+        const nh = $("#ph-" + now.id + " .head"); nh.setAttribute("aria-expanded", "true"); openSet.add(now.id);
+        $("#ph-" + now.id).scrollIntoView({ block: "start" });
+      }
+    }
+  }
+
+  function setMe(id) {
+    me = id; saveState();
+    openSet.clear(); const now = currentPhase(); openSet.add(now ? now.id : "run");
+    renderPills(); renderPhases();
+    $("#phases").scrollIntoView({ block: "start" });
+  }
+
+  $("#resetBtn").onclick = () => {
+    if (!done.size || confirm("هتمسح كل علامات ✓ وتبدأ من الأول. متأكد؟")) {
+      done.clear(); saveState(); openSet.clear(); const now = currentPhase(); openSet.add(now ? now.id : "run"); renderPhases();
+    }
+  };
+
+  /* ---------- init ---------- */
+  loadState();
+  renderPills(); renderOrder();
+  { const now = currentPhase(); openSet.add(now ? now.id : "run"); }
+  renderPhases();
+})();
+</script>
+</body>
+</html>

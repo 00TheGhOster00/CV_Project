@@ -1,0 +1,42 @@
+{
+  "best_model": "MLP Neural Net",
+  "num_samples_raw": 960,
+  "num_train_augmented": 2304,
+  "num_test": 192,
+  "classes": [
+    "fist",
+    "open_palm",
+    "peace",
+    "pinch",
+    "point",
+    "rock",
+    "three",
+    "thumbs_up"
+  ],
+  "models": {
+    "MLP Neural Net": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "train_time_ms": 411.91,
+      "infer_ms_per_sample": 0.0057
+    },
+    "SVM (RBF Kernel)": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "train_time_ms": 428.66,
+      "infer_ms_per_sample": 0.0563
+    },
+    "Random Forest": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "train_time_ms": 1047.59,
+      "infer_ms_per_sample": 0.0957
+    }
+  }
+}
