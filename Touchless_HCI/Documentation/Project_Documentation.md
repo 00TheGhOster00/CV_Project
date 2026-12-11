@@ -80,12 +80,18 @@ Three classifiers wrapped in a `StandardScaler` pipeline are trained and benchma
 2. **Support Vector Machine (`CalibratedClassifierCV(SVC(kernel='rbf'))`):** RBF kernel margin separator with probability calibration.
 3. **Random Forest (`RandomForestClassifier`):** Ensemble of 150 decision trees.
 
-Generated evaluation artifacts inside `Source_Code/models/`:
+Generated evaluation artifacts inside `Source_Code/models/` (1,600 raw 42-D multi-posture samples; 3,840 augmented training samples; 320 held-out stratified test samples):
+
+| Classifier | Accuracy | Precision | Recall | Macro F1 | Inference Latency |
+|---|---|---|---|---|---|
+| **MLP Neural Net (Selected)** | **95.31%** | **95.34%** | **95.31%** | **95.28%** | **0.0056 ms/sample** |
+| **Random Forest** | 93.44% | 93.64% | 93.44% | 93.42% | 0.0499 ms/sample |
+| **SVM (RBF Kernel)** | 93.13% | 93.25% | 93.12% | 93.10% | 0.1248 ms/sample |
+
 - `model_comparison.png` — Side-by-side Accuracy and Macro-F1 bar chart.
 - `confusion_matrix.png` — Per-class prediction heatmap on the held-out test split.
 - `evaluation_metrics.json` — Full quantitative metrics including inference latency (`ms/sample`).
-
-*(Include both PNG charts from `Source_Code/models/` when exporting this document to PDF/Word.)*
+- Exported formatted reports: `Documentation/Project_Documentation.pdf` and `Documentation/Project_Documentation.docx`.
 
 ---
 

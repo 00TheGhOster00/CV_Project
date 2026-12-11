@@ -241,11 +241,11 @@ details.gloss dd{margin:0;color:var(--muted)}
       short: "التشغيل",
       steps: [
         { who: "dev", t: "شغّل الاختبارات الأوتوماتيك للتأكد من سلامة الـ Pipeline",
-          code: "cd c:\\Users\\pc\\Downloads\\CV_Project\\Touchless_HCI\\Source_Code\npython -m unittest tests/test_pipeline.py -v",
+          code: "cd Touchless_HCI/Source_Code\n.venv/bin/python -m unittest discover -s tests -v",
           d: "لازم يطلعلك Ran 6 tests ... OK من غير أي أخطاء.",
           why: "بيتأكد إن MediaPipe والـ Normalization والـ 3 موديلز والـ Dynamic Swipes شغالين صح." },
         { who: "dev", t: "افتح التطبيق وشوف الكاميرا شغالة",
-          code: "cd c:\\Users\\pc\\Downloads\\CV_Project\\Touchless_HCI\\Source_Code\npython app.py",
+          code: "cd Touchless_HCI/Source_Code\n./run.sh",
           d: "هتفتح نافذة Touchless HCI Studio. ارفع إيدك قدام الكاميرا واتأكد إن الـ 21 نقطة بيترسموا عليها." },
         { who: "dev", t: "جرّب الـ Modes الإبداعية بنفسك",
           how: [

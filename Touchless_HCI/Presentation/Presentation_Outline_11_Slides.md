@@ -3,11 +3,13 @@
 > **Instructions from assignment screenshot:**  
 > Find a related research paper from a reliable source (IEEE, Elsevier, ACM, Springer Nature, ScienceDirect, MDPI, or Wiley) via Google Scholar or EKB, and prepare a PowerPoint presentation on the selected paper in this exact order:
 
-## Suggested Matching Open-Access Papers (MDPI — Free PDF Download!)
-1. **Dynamic Hand Gesture Recognition Using MediaPipe and Transformers** (MDPI, 2025) — Directly focuses on HCI commands (scrolling, clicking, zooming, swiping, presentation control) using MediaPipe 21 landmarks.
-2. **Real-Time Hand Gesture Monitoring Model Based on MediaPipe's Registerable System** (MDPI, 2024) — Matches our Custom Gesture Studio / registerable gestures concept.
-
-*(Search the exact title on Google Scholar or mdpi.com, download the PDF, save it inside `Paper/`, and fill in the paper's exact figures/metrics into slides 5–9 below alongside our project comparison!)*
+## Selected Open-Access Paper (Downloaded in `Paper/`)
+- **Title:** *Real-Time Hand Gesture Monitoring Model Based on MediaPipe's Registerable System*
+- **Authors:** Yuting Meng, Haibo Jiang, Nengquan Duan, and Haijun Wen
+- **Journal:** *Sensors* (MDPI), Vol. 24, Issue 19, Article 6262, Published 27 September 2024
+- **DOI:** `https://doi.org/10.3390/s24196262` (PMCID: `PMC11478756`)
+- **PDF File:** `Touchless_HCI/Paper/Meng_2024_RealTime_Hand_Gesture_MediaPipe_Sensors_MDPI.pdf`
+- **Ready-to-Present PowerPoint:** `Touchless_HCI/Presentation/Vision_Based_Hand_Gesture_Recognition_Paper_Presentation.pptx`
 
 ---
 
