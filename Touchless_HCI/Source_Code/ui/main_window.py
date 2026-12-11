@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -245,6 +246,12 @@ class MainWindow(QMainWindow):
         self.wake_btn.clicked.connect(self._toggle_wake)
         h_layout.addWidget(self.wake_btn)
 
+        self.cam_selector = QComboBox()
+        self.cam_selector.setMinimumWidth(175)
+        self.cam_selector.setToolTip("Select Webcam (e.g. Iriun Webcam or built-in camera)")
+        self.cam_selector.currentIndexChanged.connect(self._on_camera_selected)
+        h_layout.addWidget(self.cam_selector)
+
         self.cam_btn = QPushButton("Stop Camera")
         self.cam_btn.clicked.connect(self._toggle_camera)
         h_layout.addWidget(self.cam_btn)
@@ -465,15 +472,91 @@ class MainWindow(QMainWindow):
         outer.addWidget(scroll)
         return tab
 
-    def _start_camera(self) -> None:
-        self.cap = cv2.VideoCapture(0)
-        if not self.cap.isOpened():
+    def _discover_cameras(self) -> List[tuple[int, str]]:
+        """Scan Linux /dev/video* (or indices 0..5) and return [(index, display_name), ...]."""
+        found: List[tuple[int, str]] = []
+        v4l_dir = Path("/sys/class/video4linux")
+        if v4l_dir.exists():
+            indices = []
+            for entry in v4l_dir.iterdir():
+                if entry.name.startswith("video") and entry.name[5:].isdigit():
+                    indices.append(int(entry.name[5:]))
+            for idx in sorted(indices):
+                name_file = v4l_dir / f"video{idx}" / "name"
+                label = name_file.read_text(encoding="utf-8", errors="ignore").strip() if name_file.exists() else f"Camera {idx}"
+                found.append((idx, f"{label} (/dev/video{idx})"))
+        else:
+            for idx in range(6):
+                found.append((idx, f"Camera {idx}"))
+        return found
+
+    def _populate_camera_selector(self, prefer_iriun: bool = True) -> None:
+        prev_idx = self.cam_selector.currentData()
+        cams = self._discover_cameras()
+        self.cam_selector.blockSignals(True)
+        self.cam_selector.clear()
+        iriun_row = -1
+        prev_row = -1
+        for row, (idx, label) in enumerate(cams):
+            self.cam_selector.addItem(label, idx)
+            if "iriun" in label.lower() and iriun_row == -1:
+                iriun_row = row
+            if prev_idx is not None and idx == prev_idx:
+                prev_row = row
+        if prefer_iriun and iriun_row != -1 and prev_idx is None:
+            self.cam_selector.setCurrentIndex(iriun_row)
+        elif prev_row != -1:
+            self.cam_selector.setCurrentIndex(prev_row)
+        self.cam_selector.blockSignals(False)
+
+    def _on_camera_selected(self, _row: int) -> None:
+        if self.camera_running:
+            self._stop_camera("Switching camera...")
+            self._start_camera(refresh_list=False)
+
+    def _start_camera(self, refresh_list: bool = True) -> None:
+        if refresh_list or self.cam_selector.count() == 0:
+            self._populate_camera_selector(prefer_iriun=True)
+
+        selected_idx = self.cam_selector.currentData()
+        candidate_indices: List[int] = []
+        if isinstance(selected_idx, int):
+            candidate_indices.append(selected_idx)
+        for i in range(self.cam_selector.count()):
+            idx = self.cam_selector.itemData(i)
+            if isinstance(idx, int) and idx not in candidate_indices:
+                candidate_indices.append(idx)
+        if not candidate_indices:
+            candidate_indices = [0, 1, 2]
+
+        self.cap = None
+        opened_idx = -1
+        for cam_idx in candidate_indices:
+            candidate = cv2.VideoCapture(cam_idx)
+            if candidate.isOpened():
+                ok, test_frame = candidate.read()
+                if ok and test_frame is not None:
+                    self.cap = candidate
+                    opened_idx = cam_idx
+                    break
+                candidate.release()
+
+        if self.cap is None or not self.cap.isOpened():
             self.camera_running = False
             self.cam_btn.setText("Retry Camera")
             self.video_label.setText(
-                "No webcam detected on index 0.\nConnect a webcam and click 'Retry Camera'."
+                "No active webcam detected.\n"
+                "If using Iriun Webcam, start Iriun on your phone & PC, then click 'Retry Camera'."
             )
             return
+
+        if opened_idx != selected_idx:
+            row = self.cam_selector.findData(opened_idx)
+            if row != -1:
+                self.cam_selector.blockSignals(True)
+                self.cam_selector.setCurrentIndex(row)
+                self.cam_selector.blockSignals(False)
+
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 540)
         self.camera_running = True
