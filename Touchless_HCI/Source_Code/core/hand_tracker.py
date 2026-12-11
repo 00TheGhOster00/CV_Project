@@ -1,4 +1,4 @@
-"""MediaPipe HandLandmarker wrapper (Tasks API for MediaPipe 1.3+) with neon HUD rendering."""
+"""MediaPipe HandLandmarker wrapper (Tasks API 0.10+) with neon HUD rendering."""
 
 from __future__ import annotations
 
@@ -64,8 +64,14 @@ class HandTracker:
         self._landmarker = vision.HandLandmarker.create_from_options(options)
         self._last_timestamp_ms: int = 0
 
-    def process_frame(self, bgr_frame: np.ndarray) -> List[DetectedHand]:
-        """Detect hands and extract normalized 42-D feature vectors from a BGR OpenCV frame."""
+    def process_frame(self, bgr_frame: np.ndarray, mirrored: bool = False) -> List[DetectedHand]:
+        """Detect hands and extract normalized 42-D feature vectors from a BGR OpenCV frame.
+
+        Note: MediaPipe Tasks HandLandmarker assumes un-mirrored input images when predicting
+        handedness. When `bgr_frame` has already been horizontally flipped for a selfie view
+        (`mirrored=True`), Left/Right labels are inverted back so `handedness` matches the
+        user's physical hand while landmark (x, y) coordinates stay aligned with the flipped frame.
+        """
         rgb = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
@@ -86,6 +92,11 @@ class HandTracker:
             if result.handedness and idx < len(result.handedness) and result.handedness[idx]:
                 cat = result.handedness[idx][0]
                 handedness = cat.category_name or "Right"
+                if mirrored:
+                    if handedness == "Left":
+                        handedness = "Right"
+                    elif handedness == "Right":
+                        handedness = "Left"
                 score = float(cat.score)
 
             coords = [(float(p.x), float(p.y), float(p.z)) for p in lm_list]

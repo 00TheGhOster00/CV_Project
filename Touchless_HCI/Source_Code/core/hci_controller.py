@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Callable, List, Optional, Tuple
+from dataclasses import dataclass
+import os
+import shutil
+import subprocess
+import sys
+from typing import Callable, Dict, List, Optional, Tuple
 import time
 
 import cv2
@@ -22,6 +26,13 @@ try:
 except Exception:
     pyautogui = None
     HAS_PYAUTOGUI = False
+
+IS_LINUX = sys.platform.startswith("linux")
+IS_WAYLAND = bool(os.environ.get("WAYLAND_DISPLAY")) or os.environ.get("XDG_SESSION_TYPE") == "wayland"
+HAS_WPCTL = shutil.which("wpctl") is not None
+HAS_PACTL = shutil.which("pactl") is not None
+HAS_PLAYERCTL = shutil.which("playerctl") is not None
+HAS_NIRI = shutil.which("niri") is not None and os.environ.get("XDG_CURRENT_DESKTOP", "").lower() == "niri"
 
 
 MODES = ["PRESENTATION", "MOUSE", "MEDIA", "AIR_CANVAS", "RADIAL_MENU"]
@@ -52,6 +63,7 @@ class HCIStateSnapshot:
     radial_hover_progress: float = 0.0
     canvas_color_name: str = "Cyan"
     cursor_norm: Optional[Tuple[float, float]] = None
+    stop_camera_requested: bool = False
 
 
 class HCIController:
@@ -73,10 +85,10 @@ class HCIController:
         self._ema_alpha: float = 0.28
         self._pinch_active: bool = False
 
-        # Hold-to-confirm state
-        self._hold_key: str = ""
-        self._hold_start: float = 0.0
+        # Per-key Hold-to-confirm state: key -> (start_time, last_seen_time)
+        self._holds: Dict[str, Tuple[float, float]] = {}
         self._hold_duration: float = 0.45
+        self._hold_grace_sec: float = 0.25
 
         # Air Canvas state (stored as BGR image initialized lazily to frame size)
         self.canvas: Optional[np.ndarray] = None
@@ -100,6 +112,7 @@ class HCIController:
 
         self._screen_w, self._screen_h = self._get_screen_size()
         self.on_screenshot_requested: Optional[Callable[[], None]] = None
+        self.on_camera_off_requested: Optional[Callable[[], None]] = None
 
     @staticmethod
     def _get_screen_size() -> Tuple[int, int]:
@@ -133,8 +146,58 @@ class HCIController:
         self._prev_draw_pt = None
         self._last_action = "Air Canvas Cleared"
 
+    @staticmethod
+    def _spawn_bg(cmd: List[str]) -> bool:
+        try:
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return True
+        except Exception:
+            return False
+
     def _run_os_key(self, *keys: str) -> None:
-        if self.execute_os_actions and HAS_PYAUTOGUI:
+        if not self.execute_os_actions:
+            return
+
+        if IS_LINUX and len(keys) == 1:
+            k = keys[0].lower()
+            if k == "volumeup":
+                if HAS_WPCTL and self._spawn_bg(["wpctl", "set-volume", "-l", "1.5", "@DEFAULT_AUDIO_SINK@", "5%+"]):
+                    return
+                if HAS_PACTL and self._spawn_bg(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "+5%"]):
+                    return
+            elif k == "volumedown":
+                if HAS_WPCTL and self._spawn_bg(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]):
+                    return
+                if HAS_PACTL and self._spawn_bg(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "-5%"]):
+                    return
+            elif k == "volumemute":
+                if HAS_WPCTL and self._spawn_bg(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]):
+                    return
+                if HAS_PACTL and self._spawn_bg(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]):
+                    return
+            elif k == "playpause":
+                if HAS_PLAYERCTL and self._spawn_bg(["playerctl", "play-pause"]):
+                    return
+            elif k == "nexttrack":
+                if HAS_PLAYERCTL and self._spawn_bg(["playerctl", "next"]):
+                    return
+            elif k == "prevtrack":
+                if HAS_PLAYERCTL and self._spawn_bg(["playerctl", "previous"]):
+                    return
+            elif k == "printscreen" and HAS_NIRI:
+                # App callback already saves a PNG snapshot; avoid blocking interactive portal UI
+                return
+
+        if IS_LINUX and keys == ("alt", "tab") and HAS_NIRI:
+            if self._spawn_bg(["niri", "msg", "action", "focus-window-previous"]):
+                return
+
+        if HAS_PYAUTOGUI:
             try:
                 if len(keys) == 1:
                     pyautogui.press(keys[0])
@@ -173,18 +236,28 @@ class HCIController:
         return self._ema_x, self._ema_y
 
     def _update_hold(self, key: str, now: float, duration: float | None = None) -> float:
-        """Return progress [0..1]; triggers once when reaching 1.0."""
+        """Return progress [0..1] for `key`; resets automatically if not refreshed within grace window."""
         target = duration if duration is not None else self._hold_duration
-        if self._hold_key != key:
-            self._hold_key = key
-            self._hold_start = now
+        prev = self._holds.get(key)
+        if prev is None or (now - prev[1]) > self._hold_grace_sec:
+            self._holds[key] = (now, now)
             return 0.0
-        elapsed = now - self._hold_start
+        start_t = prev[0]
+        self._holds[key] = (start_t, now)
+        elapsed = now - start_t
         return float(min(1.0, elapsed / max(0.05, target)))
 
-    def _reset_hold(self) -> None:
-        self._hold_key = ""
-        self._hold_start = 0.0
+    def _reset_hold(self, key: Optional[str] = None) -> None:
+        if key is None:
+            self._holds.clear()
+        else:
+            self._holds.pop(key, None)
+
+    @staticmethod
+    def _set_hold_feedback(snapshot: HCIStateSnapshot, label: str, prog: float) -> None:
+        if prog >= snapshot.hold_progress:
+            snapshot.hold_label = label
+            snapshot.hold_progress = prog
 
     def _trigger_radial_action(self, action_id: str) -> None:
         if action_id == "screenshot":
@@ -231,6 +304,20 @@ class HCIController:
             self._blend_canvas(frame)
             return snapshot
 
+        # Global Peace-sign shortcut: turn off camera from any hand or mode
+        if any(hd.predicted_gesture == "peace" and hd.gesture_confidence >= 0.70 for hd in hands):
+            prog = self._update_hold("peace_camera_off", now, 0.35)
+            self._set_hold_feedback(snapshot, "Hold Peace -> Turn Off Camera", prog)
+            if prog >= 1.0:
+                self._prev_draw_pt = None
+                self._reset_hold()
+                self._last_action = "Camera Turned Off (Peace Sign)"
+                snapshot.last_action = self._last_action
+                snapshot.stop_camera_requested = True
+                if self.on_camera_off_requested:
+                    self.on_camera_off_requested()
+                return snapshot
+
         # Identify Left & Right hands (or fallback primary hand)
         left_hand = next((hd for hd in hands if hd.handedness == "Left"), None)
         right_hand = next((hd for hd in hands if hd.handedness == "Right"), None)
@@ -241,22 +328,20 @@ class HCIController:
             lg = left_hand.predicted_gesture
             if lg == "fist":
                 prog = self._update_hold("sleep_clutch", now, 0.50)
-                snapshot.hold_label = "Hold Fist -> Sleep Clutch"
-                snapshot.hold_progress = prog
+                self._set_hold_feedback(snapshot, "Hold Fist -> Sleep Clutch", prog)
                 if prog >= 1.0:
                     self.set_awake(False)
-                    self._reset_hold()
+                    self._reset_hold("sleep_clutch")
             elif lg == "open_palm" and not self.awake:
                 prog = self._update_hold("wake_clutch", now, 0.40)
-                snapshot.hold_label = "Hold Palm -> Wake Up"
-                snapshot.hold_progress = prog
+                self._set_hold_feedback(snapshot, "Hold Palm -> Wake Up", prog)
                 if prog >= 1.0:
                     self.set_awake(True)
-                    self._reset_hold()
+                    self._reset_hold("wake_clutch")
             elif self.awake:
                 mode_map = {
                     "three": "PRESENTATION",
-                    "peace": "MOUSE",
+                    "point": "MOUSE",
                     "thumbs_up": "MEDIA",
                     "rock": "AIR_CANVAS",
                     "open_palm": "RADIAL_MENU",
@@ -282,18 +367,16 @@ class HCIController:
         if len(hands) == 1 and primary_hand.gesture_confidence >= 0.72:
             if not self.awake and primary_hand.predicted_gesture == "open_palm":
                 prog = self._update_hold("wake_single", now, 0.55)
-                snapshot.hold_label = "Hold Palm -> Wake System"
-                snapshot.hold_progress = prog
+                self._set_hold_feedback(snapshot, "Hold Palm -> Wake System", prog)
                 if prog >= 1.0:
                     self.set_awake(True)
-                    self._reset_hold()
+                    self._reset_hold("wake_single")
             elif self.awake and primary_hand.predicted_gesture == "fist" and self.mode != "AIR_CANVAS":
                 prog = self._update_hold("sleep_single", now, 0.85)
-                snapshot.hold_label = "Hold Fist -> Sleep Clutch"
-                snapshot.hold_progress = prog
+                self._set_hold_feedback(snapshot, "Hold Fist -> Sleep Clutch", prog)
                 if prog >= 1.0:
                     self.set_awake(False)
-                    self._reset_hold()
+                    self._reset_hold("sleep_single")
 
         if not self.awake:
             self._blend_canvas(frame)
@@ -340,31 +423,20 @@ class HCIController:
             if conf >= 0.72 and now - self._last_action_time > 0.75:
                 if g == "point":
                     prog = self._update_hold("next_slide", now, 0.35)
-                    snapshot.hold_label = "Hold Point -> Next Slide"
-                    snapshot.hold_progress = prog
+                    self._set_hold_feedback(snapshot, "Hold Point -> Next Slide", prog)
                     if prog >= 1.0:
                         self._run_os_key("right")
                         self._last_action = "Presentation: Next Slide"
                         self._last_action_time = now
-                        self._reset_hold()
-                elif g == "peace":
-                    prog = self._update_hold("prev_slide", now, 0.35)
-                    snapshot.hold_label = "Hold Peace -> Prev Slide"
-                    snapshot.hold_progress = prog
-                    if prog >= 1.0:
-                        self._run_os_key("left")
-                        self._last_action = "Presentation: Previous Slide"
-                        self._last_action_time = now
-                        self._reset_hold()
+                        self._reset_hold("next_slide")
                 elif g == "thumbs_up":
                     prog = self._update_hold("play_toggle", now, 0.45)
-                    snapshot.hold_label = "Hold Thumbs Up -> Start/Pause"
-                    snapshot.hold_progress = prog
+                    self._set_hold_feedback(snapshot, "Hold Thumbs Up -> Start/Pause", prog)
                     if prog >= 1.0:
                         self._run_os_key("space")
                         self._last_action = "Presentation: Space / Toggle"
                         self._last_action_time = now
-                        self._reset_hold()
+                        self._reset_hold("play_toggle")
 
         elif self.mode == "MOUSE":
             self._prev_draw_pt = None
@@ -378,7 +450,7 @@ class HCIController:
             else:
                 self._pinch_active = False
 
-            if g == "peace" and conf >= 0.78 and now - self._last_action_time > 0.9:
+            if g == "three" and conf >= 0.78 and now - self._last_action_time > 0.9:
                 self._run_os_click("right")
                 self._last_action = "Mouse: Right Click"
                 self._last_action_time = now
@@ -389,17 +461,19 @@ class HCIController:
                 self._run_os_key("playpause")
                 self._last_action = "Media: Play / Pause"
                 self._last_action_time = now
-            elif g == "pinch" or pinch_ratio < 0.85:
-                # Continuous pinch distance modulates volume smoothly
-                if now - self._last_vol_time > 0.16 and g in ("pinch", "open_palm", "three"):
-                    if pinch_ratio < 0.28:
-                        self._run_os_key("volumedown")
-                        self._last_action = f"Media: Volume Down (Pinch={pinch_ratio:.2f})"
-                        self._last_vol_time = now
-                    elif 0.55 < pinch_ratio < 0.85 and g == "pinch":
-                        self._run_os_key("volumeup")
-                        self._last_action = f"Media: Volume Up (Pinch={pinch_ratio:.2f})"
-                        self._last_vol_time = now
+            elif now - self._last_vol_time > 0.16:
+                if pinch_ratio < 0.28 or (g == "pinch" and pinch_ratio < 0.36):
+                    self._run_os_key("volumedown")
+                    self._last_action = f"Media: Volume Down (Pinch={pinch_ratio:.2f})"
+                    self._last_vol_time = now
+                elif g == "point" and conf >= 0.68:
+                    self._run_os_key("volumeup")
+                    self._last_action = f"Media: Volume Up (Point)"
+                    self._last_vol_time = now
+                elif g == "three" and conf >= 0.75 and now - self._last_action_time > 0.9:
+                    self._run_os_key("volumemute")
+                    self._last_action = "Media: Mute Toggled"
+                    self._last_action_time = now
 
         elif self.mode == "AIR_CANVAS":
             ix = int(primary_hand.index_xy[0] * w)
@@ -419,11 +493,10 @@ class HCIController:
             elif g == "open_palm":
                 self._prev_draw_pt = None
                 prog = self._update_hold("clear_canvas", now, 0.75)
-                snapshot.hold_label = "Hold Open Palm -> Clear Canvas"
-                snapshot.hold_progress = prog
+                self._set_hold_feedback(snapshot, "Hold Open Palm -> Clear Canvas", prog)
                 if prog >= 1.0:
                     self.clear_canvas()
-                    self._reset_hold()
+                    self._reset_hold("clear_canvas")
             else:
                 self._prev_draw_pt = None
 

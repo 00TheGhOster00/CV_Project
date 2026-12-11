@@ -142,9 +142,16 @@ def _save_evaluation_plots(
     ax.set_title("Classifier Benchmark on 42-D Normalized Landmarks", fontsize=12, fontweight="bold", pad=12)
     ax.set_xticks(x)
     ax.set_xticklabels(names, fontsize=10)
-    ax.set_ylim(0, 108)
+    ax.set_ylim(0, 116)
     ax.grid(axis="y", linestyle="--", alpha=0.25)
-    ax.legend(frameon=False, loc="lower right")
+    ax.legend(
+        frameon=True,
+        facecolor="#0f172a",
+        edgecolor="#334155",
+        loc="upper right",
+        ncols=2,
+        fontsize=9,
+    )
 
     for bar in list(b1) + list(b2):
         h = bar.get_height()
