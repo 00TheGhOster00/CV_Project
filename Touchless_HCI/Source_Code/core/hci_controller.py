@@ -63,7 +63,7 @@ class HCIStateSnapshot:
     radial_hover_progress: float = 0.0
     canvas_color_name: str = "Cyan"
     cursor_norm: Optional[Tuple[float, float]] = None
-    stop_camera_requested: bool = False
+    toggle_cloak_requested: bool = False
 
 
 class HCIController:
@@ -109,6 +109,7 @@ class HCIController:
 
         # Volume control throttle
         self._last_vol_time: float = 0.0
+        self._peace_cooldown_until: float = 0.0
 
         self._screen_w, self._screen_h = self._get_screen_size()
         self.on_screenshot_requested: Optional[Callable[[], None]] = None
@@ -304,18 +305,19 @@ class HCIController:
             self._blend_canvas(frame)
             return snapshot
 
-        # Global Peace-sign shortcut: turn off camera from any hand or mode
-        if any(hd.predicted_gesture == "peace" and hd.gesture_confidence >= 0.70 for hd in hands):
-            prog = self._update_hold("peace_camera_off", now, 0.35)
-            self._set_hold_feedback(snapshot, "Hold Peace -> Turn Off Camera", prog)
+        # Global Peace-sign shortcut: toggle Invisibility Cloak from any hand or mode
+        if now >= self._peace_cooldown_until and any(
+            hd.predicted_gesture == "peace" and hd.gesture_confidence >= 0.70 for hd in hands
+        ):
+            prog = self._update_hold("peace_cloak_toggle", now, 0.35)
+            self._set_hold_feedback(snapshot, "Hold Peace -> Disappear / Reappear", prog)
             if prog >= 1.0:
                 self._prev_draw_pt = None
-                self._reset_hold()
-                self._last_action = "Camera Turned Off (Peace Sign)"
+                self._reset_hold("peace_cloak_toggle")
+                self._peace_cooldown_until = now + 1.2
+                self._last_action = "Toggled Invisibility Cloak (Peace Sign)"
                 snapshot.last_action = self._last_action
-                snapshot.stop_camera_requested = True
-                if self.on_camera_off_requested:
-                    self.on_camera_off_requested()
+                snapshot.toggle_cloak_requested = True
                 return snapshot
 
         # Identify Left & Right hands (or fallback primary hand)

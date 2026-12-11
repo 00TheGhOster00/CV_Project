@@ -220,7 +220,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "MediaPipe Init Error", str(exc))
         try:
             if self.segmenter_model_path.exists():
-                self.cloak = InvisibilityCloak(self.segmenter_model_path, enabled=True)
+                self.cloak = InvisibilityCloak(self.segmenter_model_path, enabled=False)
         except Exception as exc:
             QMessageBox.warning(self, "Invisibility Cloak Init Warning", str(exc))
 
@@ -380,7 +380,7 @@ class MainWindow(QMainWindow):
         # Quick Bimanual Cheatsheet
         guide = QLabel(
             "<b>Bimanual & Single-Hand Guide:</b><br>"
-            "• <b>Peace Sign:</b> Hold <i>Peace</i> briefly to <b>Turn Off Camera</b><br>"
+            "• <b>Peace Sign:</b> Hold <i>Peace</i> briefly to <b>Disappear / Reappear</b><br>"
             "• <b>Sleep/Wake Clutch:</b> Hold <i>Fist</i> to Sleep, <i>Open Palm</i> to Wake<br>"
             "• <b>Presentation:</b> Swipe Left/Right or hold <i>Point</i><br>"
             "• <b>Virtual Mouse:</b> Point index to move, <i>Pinch</i> Left-Click, <i>Three</i> Right-Click<br>"
@@ -740,14 +740,9 @@ class MainWindow(QMainWindow):
 
         snapshot = self.hci.process(hands, frame)
 
-        # Turn off camera when Peace sign triggers camera shutdown (unless actively recording dataset samples)
-        if snapshot.stop_camera_requested and not self._recording_label:
-            self.action_lbl.setText(f"Last Action: {snapshot.last_action}")
-            self.hand_telemetry_lbl.setText("Hands Detected: 0 (Camera Off)")
-            self.hold_bar.setValue(0)
-            self.hold_bar.setFormat("Camera Turned Off via Peace Sign")
-            self._stop_camera("Camera turned off via Peace sign.\nClick 'Start Camera' to resume.")
-            return
+        # Toggle Invisibility Cloak when Peace sign is held
+        if snapshot.toggle_cloak_requested and not self._recording_label:
+            self._toggle_cloak()
 
         # Draw subtle active box & virtual cursor HUD when in MOUSE mode
         if snapshot.mode == "MOUSE":

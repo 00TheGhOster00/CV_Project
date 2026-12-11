@@ -108,7 +108,7 @@ class TestTouchlessPipeline(unittest.TestCase):
         snap_fresh = hci2.process([single], frame, now=6.50)
         self.assertEqual(snap_fresh.hold_progress, 0.0)
 
-    def test_peace_sign_requests_camera_off(self) -> None:
+    def test_peace_sign_toggles_invisibility_cloak(self) -> None:
         hci = HCIController(execute_os_actions=False)
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
         dummy_lms = [(0.5, 0.5, 0.0)] * 21
@@ -116,11 +116,11 @@ class TestTouchlessPipeline(unittest.TestCase):
         peace_hand = DetectedHand("Right", 0.96, dummy_lms, dummy_feat, (0.5, 0.5), (0.5, 0.4), "peace", 0.95)
 
         snap0 = hci.process([peace_hand], frame, now=10.00)
-        self.assertFalse(snap0.stop_camera_requested)
+        self.assertFalse(snap0.toggle_cloak_requested)
         hci.process([peace_hand], frame, now=10.15)
         hci.process([peace_hand], frame, now=10.30)
         snap1 = hci.process([peace_hand], frame, now=10.40)
-        self.assertTrue(snap1.stop_camera_requested)
+        self.assertTrue(snap1.toggle_cloak_requested)
 
     def test_invisibility_cloak_erases_hand_region(self) -> None:
         seg_file = SOURCE_DIR / "assets" / "selfie_segmenter.tflite"
