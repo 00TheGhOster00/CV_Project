@@ -11,28 +11,54 @@ from core.hci_controller import RADIAL_ACTIONS
 
 
 class RadialOverlayWindow(QWidget):
-    """Frameless transparent overlay displaying a futuristic 6-sector Radial Command Wheel."""
+    """Transparent overlay displaying a futuristic 6-sector Radial Command Wheel.
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowFlags(
-            Qt.FramelessWindowHint
-            | Qt.WindowStaysOnTopHint
-            | Qt.Tool
-            | Qt.WindowTransparentForInput
-        )
+    When given a parent widget (e.g. the live video viewport), it renders as an
+    in-window translucent child overlay—avoiding Wayland compositor tiling/positioning
+    issues while remaining crisp and click-through. When parent is None, it falls back
+    to a top-level frameless always-on-top window.
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        if parent is None:
+            self.setWindowFlags(
+                Qt.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.Tool
+                | Qt.WindowTransparentForInput
+            )
+            self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        else:
+            self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
-        self.resize(440, 440)
+        self.resize(420, 420)
+        self.hide()
 
         self.selected_idx: int = -1
         self.hover_progress: float = 0.0
+
+    def recenter_in_parent(self) -> None:
+        parent = self.parentWidget()
+        if parent is not None:
+            side = min(420, max(260, min(parent.width(), parent.height()) - 24))
+            if self.width() != side or self.height() != side:
+                self.resize(side, side)
+            self.move(
+                (parent.width() - self.width()) // 2,
+                (parent.height() - self.height()) // 2,
+            )
 
     def update_state(self, visible: bool, selected_idx: int, progress: float) -> None:
         self.selected_idx = selected_idx
         self.hover_progress = progress
         if visible:
-            if not self.isVisible():
+            if self.parentWidget() is not None:
+                self.recenter_in_parent()
+                if not self.isVisible():
+                    self.show()
+                    self.raise_()
+            elif not self.isVisible():
                 screen = self.screen()
                 if screen is not None:
                     geo = screen.availableGeometry()
@@ -50,8 +76,9 @@ class RadialOverlayWindow(QWidget):
         painter.setRenderHint(QPainter.Antialiasing, True)
 
         cx, cy = self.width() / 2.0, self.height() / 2.0
-        outer_r = 185.0
-        inner_r = 62.0
+        radius_base = min(cx, cy)
+        outer_r = radius_base * 0.88
+        inner_r = radius_base * 0.30
         n = len(RADIAL_ACTIONS)
         step_deg = 360.0 / n
 

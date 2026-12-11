@@ -19,6 +19,7 @@ from core.features import compute_pinch_ratio, extract_normalized_features, mirr
 from core.gesture_classifier import GestureClassifier
 from core.hand_tracker import DetectedHand, HandTracker
 from core.hci_controller import HCIController
+from core.invisibility_cloak import InvisibilityCloak
 
 
 class TestTouchlessPipeline(unittest.TestCase):
@@ -84,6 +85,62 @@ class TestTouchlessPipeline(unittest.TestCase):
         snap = hci.process([left, right], frame, now=10.0)
         self.assertEqual(snap.mode, "AIR_CANVAS")
         self.assertGreater(compute_pinch_ratio(dummy_lms), 0.5)
+
+    def test_hold_to_confirm_isolation_and_stale_expiry(self) -> None:
+        hci = HCIController(execute_os_actions=False)
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        dummy_lms = [(0.5, 0.5, 0.0)] * 21
+        dummy_feat = np.zeros(42, dtype=np.float32)
+
+        # Simultaneous bimanual holds (Left fist clutch + Right point) must not deadlock each other
+        left = DetectedHand("Left", 0.95, dummy_lms, dummy_feat, (0.3, 0.5), (0.3, 0.4), "fist", 0.95)
+        right = DetectedHand("Right", 0.95, dummy_lms, dummy_feat, (0.7, 0.5), (0.7, 0.4), "point", 0.95)
+        hci.process([left, right], frame, now=1.00)
+        snap = hci.process([left, right], frame, now=1.10)
+        self.assertGreater(snap.hold_progress, 0.15)
+
+        # Stale hold (>0.16s gap) must reset to 0 instead of firing instantaneously
+        hci2 = HCIController(execute_os_actions=False)
+        single = DetectedHand("Right", 0.95, dummy_lms, dummy_feat, (0.5, 0.5), (0.5, 0.4), "point", 0.95)
+        idle = DetectedHand("Right", 0.95, dummy_lms, dummy_feat, (0.5, 0.5), (0.5, 0.4), "open_palm", 0.95)
+        hci2.process([single], frame, now=5.00)
+        hci2.process([idle], frame, now=6.00)
+        snap_fresh = hci2.process([single], frame, now=6.50)
+        self.assertEqual(snap_fresh.hold_progress, 0.0)
+
+    def test_peace_sign_toggles_invisibility_cloak(self) -> None:
+        hci = HCIController(execute_os_actions=False)
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        dummy_lms = [(0.5, 0.5, 0.0)] * 21
+        dummy_feat = np.zeros(42, dtype=np.float32)
+        peace_hand = DetectedHand("Right", 0.96, dummy_lms, dummy_feat, (0.5, 0.5), (0.5, 0.4), "peace", 0.95)
+
+        snap0 = hci.process([peace_hand], frame, now=10.00)
+        self.assertFalse(snap0.toggle_cloak_requested)
+        hci.process([peace_hand], frame, now=10.15)
+        hci.process([peace_hand], frame, now=10.30)
+        snap1 = hci.process([peace_hand], frame, now=10.40)
+        self.assertTrue(snap1.toggle_cloak_requested)
+
+    def test_invisibility_cloak_erases_hand_region(self) -> None:
+        seg_file = SOURCE_DIR / "assets" / "selfie_segmenter.tflite"
+        self.assertTrue(seg_file.exists())
+        cloak = InvisibilityCloak(seg_file, enabled=True)
+
+        clean_bg = np.full((240, 320, 3), 40, dtype=np.uint8)
+        cloak.capture_background_frame(clean_bg)
+
+        # Place a bright white hand block at center and pass matching 21 landmarks
+        frame_with_hand = clean_bg.copy()
+        frame_with_hand[90:150, 130:190] = 250
+        lms = [(0.50, 0.50, 0.0)] * 21
+        hand = DetectedHand("Right", 0.99, lms, np.zeros(42, dtype=np.float32), (0.5, 0.5), (0.5, 0.4))
+
+        cloaked = cloak.apply(frame_with_hand, hands=[hand])
+        self.assertEqual(cloaked.shape, frame_with_hand.shape)
+        # Center bright patch should be replaced back toward clean_bg (~40)
+        self.assertLess(float(cloaked[115:125, 155:165].mean()), 80.0)
+        cloak.close()
 
     def test_mediapipe_landmarker_loads(self) -> None:
         task_file = SOURCE_DIR / "assets" / "hand_landmarker.task"

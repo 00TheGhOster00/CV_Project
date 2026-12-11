@@ -1,9 +1,10 @@
 {
   "best_model": "MLP Neural Net",
-  "num_samples_raw": 960,
-  "num_train_augmented": 2304,
-  "num_test": 192,
+  "num_samples_raw": 2080,
+  "num_train_augmented": 4992,
+  "num_test": 416,
   "classes": [
+    "call_me",
     "fist",
     "open_palm",
     "peace",
@@ -11,32 +12,33 @@
     "point",
     "rock",
     "three",
-    "thumbs_up"
+    "thumbs_up",
+    "thumbs_up_left"
   ],
   "models": {
     "MLP Neural Net": {
-      "accuracy": 1.0,
-      "precision_macro": 1.0,
-      "recall_macro": 1.0,
-      "f1_macro": 1.0,
-      "train_time_ms": 411.91,
-      "infer_ms_per_sample": 0.0057
+      "accuracy": 0.9736,
+      "precision_macro": 0.9735,
+      "recall_macro": 0.9725,
+      "f1_macro": 0.9725,
+      "train_time_ms": 4408.08,
+      "infer_ms_per_sample": 0.0084
     },
     "SVM (RBF Kernel)": {
-      "accuracy": 1.0,
-      "precision_macro": 1.0,
-      "recall_macro": 1.0,
-      "f1_macro": 1.0,
-      "train_time_ms": 428.66,
-      "infer_ms_per_sample": 0.0563
+      "accuracy": 0.9663,
+      "precision_macro": 0.9664,
+      "recall_macro": 0.965,
+      "f1_macro": 0.9649,
+      "train_time_ms": 3579.52,
+      "infer_ms_per_sample": 0.2816
     },
     "Random Forest": {
-      "accuracy": 1.0,
-      "precision_macro": 1.0,
-      "recall_macro": 1.0,
-      "f1_macro": 1.0,
-      "train_time_ms": 1047.59,
-      "infer_ms_per_sample": 0.0957
+      "accuracy": 0.9495,
+      "precision_macro": 0.9496,
+      "recall_macro": 0.9475,
+      "f1_macro": 0.9483,
+      "train_time_ms": 3226.17,
+      "infer_ms_per_sample": 0.0643
     }
   }
 }
